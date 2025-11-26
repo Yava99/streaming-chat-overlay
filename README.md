@@ -36,3 +36,6 @@ Le serveur agrège les messages provenant de plusieurs plateformes et les envoie
 ```bash
 npm install
 npm run dev
+
+http://localhost:3000/overlay
+
