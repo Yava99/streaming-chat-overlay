@@ -1,0 +1,128 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Overlay Chat</title>
+  <style>
+    /* 🧱 Layout de base */
+    html, body {
+      margin: 0;
+      padding: 0;
+      background: transparent;
+      color: white;
+      font-family: 'Inter', Arial, sans-serif;
+      font-size: 16px;
+      overflow: hidden;
+      height: 100%;
+    }
+
+    #chat {
+      position: absolute;
+      bottom: 0;
+      width: 100%;
+      padding: 10px;
+      box-sizing: border-box;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+    }
+
+    .message {
+      margin: 3px 0;
+      padding: 4px 8px;
+      border-radius: 6px;
+      background: rgba(0, 0, 0, 0.35);
+      animation: fadeIn 0.3s ease;
+      word-break: break-word;
+    }
+
+    .platform-twitch { border-left: 3px solid #9146FF; }
+    .platform-youtube { border-left: 3px solid #FF0000; }
+    .platform-kick { border-left: 3px solid #53FC18; }
+
+    @keyframes fadeIn {
+      from { opacity: 0; transform: translateY(10px); }
+      to { opacity: 1; transform: translateY(0); }
+    }
+
+    @keyframes fadeOut {
+      from { opacity: 1; transform: translateY(0); }
+      to { opacity: 0; transform: translateY(10px); }
+    }
+  </style>
+</head>
+<body>
+  <div id="chat"></div>
+
+  <script>
+    const chat = document.getElementById('chat');
+    const WS_URL = 'ws://localhost:8080';
+    let ws;
+
+    // 🧩 Fonction d’auto-reconnexion WebSocket
+    function connectWS() {
+      ws = new WebSocket(WS_URL);
+
+      ws.onopen = () => console.log('✅ Connecté à l’overlay WebSocket');
+      ws.onclose = () => {
+        console.warn('🔁 Déconnecté, tentative de reconnexion dans 3s...');
+        setTimeout(connectWS, 3000);
+      };
+
+      ws.onmessage = (event) => {
+        const data = JSON.parse(event.data);
+
+        switch (data.type) {
+          case 'message':
+            displayMessage(data);
+            break;
+          case 'liveStart':
+            notify(`${data.platform} LIVE START 🚀`);
+            break;
+          case 'liveEnd':
+            notify(`${data.platform} LIVE END 📴`);
+            break;
+          case 'error':
+            console.error(`❌ [${data.platform}] ${data.error?.message || data.error}`);
+            break;
+        }
+      };
+    }
+
+    // 🗨️ Affichage des messages avec effet et purge auto
+    function displayMessage({ platform, user, message }) {
+      const msg = document.createElement('div');
+      msg.className = `message platform-${platform.toLowerCase()}`;
+      msg.textContent = `[${platform}] ${user}: ${message}`;
+      chat.appendChild(msg);
+      chat.scrollTop = chat.scrollHeight;
+
+      // Supprime les vieux messages (au-delà de 30)
+      if (chat.children.length > 30) chat.removeChild(chat.firstChild);
+
+      // Fade-out après 20 secondes
+      setTimeout(() => {
+        msg.style.animation = 'fadeOut 0.5s forwards';
+        setTimeout(() => msg.remove(), 500);
+      }, 20000);
+    }
+
+    // 💡 Notification visuelle pour début/fin de live
+    function notify(text) {
+      const note = document.createElement('div');
+      note.className = 'message';
+      note.style.background = 'rgba(255,255,255,0.15)';
+      note.style.fontWeight = 'bold';
+      note.textContent = text;
+      chat.appendChild(note);
+      setTimeout(() => {
+        note.style.animation = 'fadeOut 0.5s forwards';
+        setTimeout(() => note.remove(), 500);
+      }, 5000);
+    }
+
+    connectWS();
+  </script>
+</body>
+</html>
